@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C0DEX: Space Logic Quest</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Courier New', Courier, monospace;
+      color: #00ffcc;
+      background: black;
+    }
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+    }
+    #game {
+      max-width: 700px;
+      margin: 60px auto;
+      padding: 30px;
+      border: 2px solid #00ffcc;
+      border-radius: 20px;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.8);
+      box-shadow: 0 0 25px #00ffcc;
+      position: relative;
+      z-index: 1;
+    }
+    input[type="text"] {
+      padding: 10px;
+      width: 80%;
+      margin: 10px 0;
+      border-radius: 10px;
+      border: 1px solid #00ffcc;
+      background: #000;
+      color: #00ffcc;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      background: #00ffcc;
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    #level, #score {
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+    #hint {
+      font-size: 14px;
+      color: #ccc;
+    }
+    #leaderboard {
+      margin-top: 30px;
+      font-size: 16px;
+      background: rgba(255,255,255,0.05);
+      padding: 10px;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="spaceBg"></canvas>
+  <audio id="bgMusic" loop>
+    <source src="https://cdn.pixabay.com/download/audio/2023/03/07/audio_2b70e0ddfa.mp3?filename=space-ambient-142376.mp3" type="audio/mpeg">
+  </audio>
+  <audio id="successSound">
+    <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_9347c2a5f0.mp3?filename=correct-answer-2-96175.mp3" type="audio/mpeg">
+  </audio>
+  <audio id="failSound">
+    <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_95c0124ad4.mp3?filename=wrong-answer-2-96179.mp3" type="audio/mpeg">
+  </audio>
+  <div id="game">
+    <button onclick="startGame()">🎮 Start Game</button>
+  </div>
+  <script>
+    const canvas = document.getElementById("spaceBg");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    let stars = [];
+    for (let i = 0; i < 200; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        radius: Math.random() * 1.5,
+        speed: Math.random() * 0.5 + 0.2
+      });
+    }
+    function animateStars() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#ffffff";
+      stars.forEach(star => {
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fill();
+        star.y += star.speed;
+        if (star.y > canvas.height) {
+          star.y = 0;
+          star.x = Math.random() * canvas.width;
+        }
+      });
+      requestAnimationFrame(animateStars);
+    }
+    animateStars();
+  </script>
+  <script>
+    const levels = [
+      { question: "I’m used to display text in HTML. I look like this: <h1>. What am I called?", answer: "heading", hint: "It defines titles and can range from h1 to h6" },
+      { question: "Which tag is used to insert an image in HTML?", answer: "img", hint: "Self-closing tag starting with 'i'" },
+      { question: "What symbol is used for comments in Python?", answer: "#", hint: "It looks like a hash." },
+      { question: "Which keyword is used to define a function in Python?", answer: "def", hint: "Three letters, starts with 'd'" },
+      { question: "What does CSS stand for?", answer: "cascading style sheets", hint: "It controls the appearance of web pages" },
+      { question: "Which HTML tag creates a hyperlink?", answer: "a", hint: "Single letter used for anchor" },
+      { question: "What data type is used to store true or false in most languages?", answer: "boolean", hint: "Named after George Boole" },
+      { question: "Which language is primarily used to style websites?", answer: "css", hint: "Works alongside HTML and JS" },
+      { question: "What do you call a loop that never ends?", answer: "infinite loop", hint: "Goes on forever" },
+      { question: "Which character ends a statement in JavaScript?", answer: ";", hint: "Punctuation mark" },
+      { question: "Which company created the React library?", answer: "facebook", hint: "Now called Meta" },
+      { question: "What does JSON stand for?", answer: "javascript object notation", hint: "Data format used in APIs" },
+      { question: "Which tag is used for line breaks in HTML?", answer: "br", hint: "Short and self-closing" },
+      { question: "What method is used to print in Python?", answer: "print", hint: "Type this to see output on screen" },
+      { question: "Which loop repeats until a condition becomes false?", answer: "while loop", hint: "Used with conditions" },
+      { question: "What symbol is used for single-line comments in JavaScript?", answer: "//", hint: "Double slashes" },
+      { question: "What does DOM stand for?", answer: "document object model", hint: "Represents page structure" },
+      { question: "What is the value of Boolean(0) in JavaScript?", answer: "false", hint: "Zero means no" }
+    ];
+
+    let currentLevel = 0;
+    let score = 0;
+    const leaderboard = [];
+
+    function updateLeaderboard(name, score) {
+      leaderboard.push({ name, score });
+      leaderboard.sort((a, b) => b.score - a.score);
+      const list = document.getElementById("leaderboardList");
+      if (list) {
+        list.innerHTML = leaderboard.map(entry => `<li>${entry.name}: ${entry.score}</li>`).join('');
+      }
+    }
+
+    function checkAnswer() {
+      const userAnswer = document.getElementById("answer").value.trim();
+      const correct = userAnswer.toLowerCase() === levels[currentLevel].answer.toLowerCase();
+      document.getElementById(correct ? "successSound" : "failSound").play();
+      if (correct) {
+        score += 10;
+        currentLevel++;
+        if (currentLevel >= levels.length) {
+          const name = prompt("Enter your name for the leaderboard:");
+          updateLeaderboard(name || 'Anonymous', score);
+          document.getElementById("game").innerHTML = `<h2>🚀 You've mastered space logic and found the treasure! 🪐</h2><p>Final Score: ${score}</p>`;
+        } else {
+          loadLevel();
+        }
+      } else {
+        document.getElementById("hint").innerText = "❌ Try again! Hint: " + levels[currentLevel].hint;
+      }
+    }
+
+    function loadLevel() {
+      document.getElementById("game").innerHTML = `
+        <div id="level">Level ${currentLevel + 1}</div>
+        <div id="score">Score: ${score}</div>
+        <div id="question">${levels[currentLevel].question}</div>
+        <input type="text" id="answer" placeholder="Your answer" />
+        <br />
+        <button onclick="checkAnswer()">Submit</button>
+        <div id="hint"></div>
+        <div id="leaderboard">
+          <strong>Leaderboard:</strong><br/>
+          <ul id="leaderboardList"></ul>
+        </div>
+      `;
+    }
+
+    function startGame() {
+      const audio = document.getElementById("bgMusic");
+      audio.volume = 0.3;
+      audio.play().catch(() => {
+        const btn = document.createElement("button");
+        btn.innerText = "Click to Enable Audio";
+        btn.onclick = () => {
+          audio.play();
+          btn.remove();
+        };
+        document.body.appendChild(btn);
+      });
+      loadLevel();
+    }
+  </script>
+</body>
+</html>
